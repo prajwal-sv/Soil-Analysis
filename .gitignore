@@ -76,7 +76,6 @@ Thumbs.db
 .env.local
 .env.*.local
 
-# Model files (large)
-*.h5
-*.pkl
+# Trained model artifacts
+backend/api/ml/artifacts/
 *.joblib

@@ -31,7 +31,7 @@ task = "packager.installForAll"
 
 [[workflows.workflow.tasks]]
 task = "shell.exec"
-args = "cd backend && pip install django djangorestframework django-cors-headers pillow numpy && python manage.py makemigrations && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"
+args = "cd backend && pip install -r requirements.txt && if [ ! -f api/ml/artifacts/crop_recommender.joblib ]; then python -m api.ml.train; fi && DJANGO_DEBUG=true python manage.py migrate && DJANGO_DEBUG=true python manage.py runserver 0.0.0.0:8000"
 waitForPort = 8000
 
 [[workflows.workflow]]
@@ -50,7 +50,7 @@ args = "cd frontend && DANGEROUSLY_DISABLE_HOST_CHECK=true HOST=0.0.0.0 PORT=500
 waitForPort = 5000
 
 [deployment]
-run = ["sh", "-c", "cd backend && pip install django djangorestframework django-cors-headers pillow tensorflow numpy && python manage.py makemigrations && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"]
+run = ["sh", "-c", "cd backend && pip install -r requirements.txt && if [ ! -f api/ml/artifacts/crop_recommender.joblib ]; then python -m api.ml.train; fi && python manage.py migrate && python manage.py runserver 0.0.0.0:8000"]
 
 [[ports]]
 localPort = 5000

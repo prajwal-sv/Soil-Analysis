@@ -1,223 +1,113 @@
-# SoilSageAI - Soil Analysis and Crop Recommendation System
+# Crop Recommendation
 
-A full-stack application that analyzes soil types and recommends suitable crops based on soil parameters using machine learning.
+A small web application that uses soil and climate measurements to recommend a crop. It compares and tunes several machine-learning classifiers using the bundled dataset, then serves the selected model through a Django API and React form.
 
-## Features
+## Project structure
 
-- 🖼️ Soil image analysis using InceptionV3 deep learning model
-- 🌾 Crop recommendation based on soil type and environmental parameters
-- 📊 Parameter analysis and assessment
-- 🌐 REST API backend with Django
-- ⚛️ Modern React frontend with Tailwind CSS
-- 🗄️ SQLite database for storing analysis history
+```text
+backend/
+  api/
+    data/Crop_recommendation.csv
+    ml/
+      features.py       # Input columns used by training and prediction
+      train.py          # Compare models, tune parameters, and save reports
+      predictor.py      # Load the selected model for the API
+    models.py            # Saves recommendation history
+    views.py             # Crop recommendation API
+  soil_analysis/
+    settings.py
+frontend/
+  src/
+    components/SoilForm.js
+    components/Results.js
+```
 
-## Tech Stack
+## How model selection works
 
-### Backend
-- Django 6.0
-- Django REST Framework
-- TensorFlow/Keras
-- NumPy & Pandas
-- Pillow (Image processing)
+The CSV contains 2,200 examples, seven numeric measurements, and 22 crop labels. Training uses:
 
-### Frontend
-- React 19
-- Axios (HTTP client)
-- Tailwind CSS
-- React Scripts
+1. A stratified 80/20 train/test split, so each crop is represented in both sets.
+2. A simple most-frequent baseline, plus Logistic Regression, K-Nearest Neighbors, Support Vector Machine, Random Forest, Extra Trees, and Histogram Gradient Boosting.
+3. `GridSearchCV` with stratified 5-fold cross-validation to tune each model's parameters.
+4. Macro-F1 to select the best model, with accuracy used to break ties. The test set is held back until final evaluation.
+5. Scikit-learn `Pipeline`s. Scalers are fitted inside each training fold for algorithms that need them, preventing data leakage.
 
-## Local Development
+Macro-F1 scores each crop class equally. This dataset is balanced, so accuracy is also useful to review. A high score on this dataset does not guarantee accuracy on different farms or regions; evaluate with representative local data before relying on recommendations.
 
-### Prerequisites
-- Python 3.12+
-- Node.js 16+
-- Git
+The current reproducible run selected Random Forest (150 trees): 0.9937 mean cross-validation macro-F1 and 0.9955 accuracy on the held-out 440-row test set. These are results on the bundled dataset, not a guarantee of field accuracy.
 
-### Backend Setup
+## Run locally
 
-1. Navigate to backend directory:
-```bash
+Use Python 3.11 or newer and Node.js 16 or newer.
+
+### 1. Install and start the backend
+
+```powershell
 cd backend
-```
-
-2. Create a virtual environment:
-```bash
-python -m venv venv
-source venv/bin/activate  # On Windows: venv\Scripts\activate
-```
-
-3. Install dependencies:
-```bash
-pip install -r requirements.txt
-```
-
-4. Run migrations:
-```bash
+$env:DJANGO_DEBUG = "true"
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
 python manage.py migrate
-```
-
-5. Start the development server:
-```bash
+python -m api.ml.train
 python manage.py runserver
 ```
 
-Backend will run on `http://localhost:8000`
+The first training run compares the candidate models and saves the best model plus `model_comparison.csv` and `training_report.json` in `backend/api/ml/artifacts/`. It takes a few minutes. If you have limited memory, train with one worker:
 
-### Frontend Setup
+```powershell
+python -m api.ml.train --jobs 1
+```
 
-1. Navigate to frontend directory:
-```bash
+The API runs at `http://127.0.0.1:8000`.
+
+### 2. Start the frontend
+
+In another terminal:
+
+```powershell
 cd frontend
-```
-
-2. Install dependencies:
-```bash
 npm install
-```
-
-3. Start the development server:
-```bash
 npm start
 ```
 
-Frontend will run on `http://localhost:5000`
+The frontend runs at `http://localhost:5000` and proxies API requests to Django. To use a separately hosted API, set `REACT_APP_API_BASE_URL` before building the frontend.
 
-## Deployment on Vercel
+## API
 
-### Prerequisites
-- Vercel account (https://vercel.com)
-- GitHub repository with this project
+`POST /api/recommend-crop/` accepts JSON measurements:
 
-### Deployment Steps
-
-1. **Push to GitHub:**
-```bash
-cd path/to/SoilSageAI
-git add .
-git commit -m "Initial commit"
-git branch -M main
-git remote add origin https://github.com/YOUR_USERNAME/SoilSageAI.git
-git push -u origin main
-```
-
-2. **Deploy on Vercel:**
-   - Go to https://vercel.com/new
-   - Select "Import Git Repository"
-   - Choose your SoilSageAI repository
-   - Configure settings:
-     - Framework: None (for Python/Django)
-     - Root Directory: `.`
-   - Add environment variables if needed
-   - Click "Deploy"
-
-3. **Backend API Deployment:**
-   - The Django backend will be deployed as serverless functions
-   - API endpoints will be available at your Vercel domain
-
-4. **Frontend Deployment:**
-   - React frontend will be automatically built and deployed
-   - Update API URL in `frontend/src/components/SoilForm.js` to your Vercel domain
-
-## API Endpoints
-
-### POST `/api/predict/`
-Predict soil type and recommend crops
-
-**Request:**
 ```json
 {
-  "image": <file>,
-  "nitrogen": 50,
-  "phosphorus": 30,
-  "potassium": 40,
+  "nitrogen": 90,
+  "phosphorus": 42,
+  "potassium": 43,
   "ph": 6.5,
-  "rainfall": 100,
-  "humidity": 70,
-  "temperature": 25
+  "rainfall": 203,
+  "humidity": 82,
+  "temperature": 21
 }
 ```
 
-**Response:**
+Example response:
+
 ```json
 {
-  "soil_type": "Black",
-  "recommended_crop": "Cotton",
-  "parameter_analysis": {
-    "Nitrogen": "Optimal - Good for most crops",
-    "Phosphorus": "Optimal - Good for root development",
-    ...
-  }
+  "recommended_crop": "rice",
+  "model_name": "K-Nearest Neighbors"
 }
 ```
 
-## Project Structure
+## Run tests
 
-```
-SoilSageAI/
-├── backend/
-│   ├── api/
-│   │   ├── models.py
-│   │   ├── serializers.py
-│   │   ├── views.py
-│   │   ├── soil_analyzer.py
-│   │   ├── urls.py
-│   │   ├── data/
-│   │   │   └── Crop_recommendation.csv
-│   │   └── models/
-│   │       ├── inceptionV3_traineddata.h5
-│   │       └── soiltrained_data.h5
-│   └── soil_analysis/
-│       ├── settings.py
-│       ├── urls.py
-│       └── wsgi.py
-├── frontend/
-│   ├── src/
-│   │   ├── components/
-│   │   ├── App.js
-│   │   └── index.js
-│   └── package.json
-├── vercel.json
-├── pyproject.toml
-└── requirements.txt
+```powershell
+cd backend
+$env:DJANGO_DEBUG = "true"
+python manage.py check
+python manage.py test api
+python manage.py makemigrations --check --dry-run
 ```
 
-## Configuration
+## Deployment
 
-### Django Settings
-- `DEBUG = True` (Change to `False` for production)
-- `ALLOWED_HOSTS = ['*']` (Configure for production)
-- CORS is enabled for all origins
-
-### Environment Variables
-- `DJANGO_SETTINGS_MODULE`: soil_analysis.settings
-- `PYTHONUNBUFFERED`: 1 (For proper logging)
-
-## Troubleshooting
-
-### Issue: Model not loading
-- Ensure `.h5` model files exist in `backend/api/models/`
-- Check file permissions
-
-### Issue: CSV file not found
-- Verify `Crop_recommendation.csv` exists in `backend/api/data/`
-- Check the relative path in `soil_analyzer.py`
-
-### Issue: CORS errors
-- CORS is already configured in Django settings
-- Ensure frontend is sending requests to correct API URL
-
-## Contributing
-
-1. Fork the repository
-2. Create a feature branch
-3. Make your changes
-4. Push to your fork
-5. Submit a pull request
-
-## License
-
-MIT License - feel free to use this project for educational purposes
-
-## Support
-
-For issues or questions, please create an issue in the GitHub repository.
+SQLite is suitable for local development but not persistent production storage. Before deployment, configure a persistent database and set `DJANGO_DEBUG=False`, `DJANGO_SECRET_KEY`, and `DJANGO_ALLOWED_HOSTS`. The existing Vercel configuration has not been verified as a production deployment.

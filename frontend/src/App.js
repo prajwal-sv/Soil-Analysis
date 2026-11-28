@@ -10,8 +10,8 @@ function App() {
   return (
     <div className="container">
       <header className="app-header">
-        <h1 className="app-title">Soil Analysis</h1>
-        <p className="app-subtitle">Analyze soil samples and get crop recommendations</p>
+        <h1 className="app-title">Crop Recommendation</h1>
+        <p className="app-subtitle">Enter soil and climate measurements to find a suitable crop</p>
       </header>
       <main className="app-main">
         <div className="soil-form">
@@ -19,6 +19,7 @@ function App() {
             setResults={setResults} 
             setLoading={setLoading} 
             setError={setError} 
+            loading={loading}
           />
         </div>
         <div className="results-container">

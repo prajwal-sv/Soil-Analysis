@@ -12,10 +12,10 @@ npm run build --prefix frontend
 echo "Installing Python dependencies..."
 pip install -r backend/requirements.txt
 
-# Run Django migrations
-echo "Running migrations..."
+# Train and tune the crop recommendation model
+echo "Training crop recommendation model..."
 cd backend
-python manage.py migrate
+python -m api.ml.train
 cd ..
 
 echo "Build completed successfully!"

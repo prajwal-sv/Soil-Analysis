@@ -1,9 +1,10 @@
 from django.contrib import admin
-from .models import SoilAnalysis
+from .models import CropRecommendation
 
-@admin.register(SoilAnalysis)
-class SoilAnalysisAdmin(admin.ModelAdmin):
-    list_display = ('id', 'soil_type', 'recommended_crop', 'created_at')
-    list_filter = ('soil_type', 'created_at')
-    search_fields = ('soil_type', 'recommended_crop')
+
+@admin.register(CropRecommendation)
+class CropRecommendationAdmin(admin.ModelAdmin):
+    list_display = ('id', 'recommended_crop', 'model_name', 'created_at')
+    list_filter = ('recommended_crop', 'model_name', 'created_at')
+    search_fields = ('recommended_crop', 'model_name')
     readonly_fields = ('created_at',)

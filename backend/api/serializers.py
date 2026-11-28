@@ -1,36 +1,16 @@
 from rest_framework import serializers
-from .models import SoilAnalysis
 
 
-class SoilAnalysisSerializer(serializers.ModelSerializer):
-    """Serializer for the SoilAnalysis model"""
-    
-    class Meta:
-        model = SoilAnalysis
-        fields = [
-            'id', 'nitrogen', 'phosphorus', 'potassium', 
-            'ph', 'rainfall', 'humidity', 'temperature', 
-            'soil_image', 'soil_type', 'recommended_crop', 'created_at'
-        ]
-        read_only_fields = ['id', 'soil_type', 'recommended_crop', 'created_at']
+class CropRecommendationRequestSerializer(serializers.Serializer):
+    nitrogen = serializers.FloatField(min_value=0)
+    phosphorus = serializers.FloatField(min_value=0)
+    potassium = serializers.FloatField(min_value=0)
+    ph = serializers.FloatField(min_value=0, max_value=14)
+    rainfall = serializers.FloatField(min_value=0)
+    humidity = serializers.FloatField(min_value=0, max_value=100)
+    temperature = serializers.FloatField(min_value=-50, max_value=60)
 
 
-class SoilPredictionRequestSerializer(serializers.Serializer):
-    """Serializer for soil prediction request"""
-    
-    image = serializers.ImageField()
-    nitrogen = serializers.FloatField()
-    phosphorus = serializers.FloatField()
-    potassium = serializers.FloatField()
-    ph = serializers.FloatField()
-    rainfall = serializers.FloatField()
-    humidity = serializers.FloatField()
-    temperature = serializers.FloatField()
-
-
-class SoilPredictionResponseSerializer(serializers.Serializer):
-    """Serializer for soil prediction response"""
-    
-    soil_type = serializers.CharField()
+class CropRecommendationResponseSerializer(serializers.Serializer):
     recommended_crop = serializers.CharField()
-    parameter_analysis = serializers.DictField(child=serializers.CharField())
+    model_name = serializers.CharField()

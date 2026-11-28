@@ -1,6 +1,6 @@
 from django.urls import path
-from .views import PredictSoilTypeView
+from .views import CropRecommendationView
 
 urlpatterns = [
-    path('predict/', PredictSoilTypeView.as_view(), name='predict_soil_type'),
+    path('recommend-crop/', CropRecommendationView.as_view(), name='recommend_crop'),
 ]

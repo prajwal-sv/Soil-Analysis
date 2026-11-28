@@ -1,104 +1,64 @@
-from rest_framework.views import APIView
-from rest_framework.response import Response
-from rest_framework import status
-from rest_framework.parsers import MultiPartParser, FormParser
-
-from .serializers import SoilPredictionRequestSerializer, SoilPredictionResponseSerializer, SoilAnalysisSerializer
-from .models import SoilAnalysis
-from .soil_analyzer import SoilAnalyzer
-
 import logging
+
+from rest_framework import status
+from rest_framework.parsers import FormParser, JSONParser, MultiPartParser
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .ml.predictor import recommend_crop
+from .models import CropRecommendation
+from .serializers import (
+    CropRecommendationRequestSerializer,
+    CropRecommendationResponseSerializer,
+)
 
 logger = logging.getLogger(__name__)
 
-class PredictSoilTypeView(APIView):
-    """
-    API view to predict soil type and recommend crops based on soil parameters and image
-    """
-    parser_classes = (MultiPartParser, FormParser)
-    
+
+class CropRecommendationView(APIView):
+    parser_classes = (JSONParser, FormParser, MultiPartParser)
+
     def post(self, request, format=None):
-        """Handle POST request with soil parameters and image"""
-        
-        # Validate the incoming data
-        request_serializer = SoilPredictionRequestSerializer(data=request.data)
+        request_serializer = CropRecommendationRequestSerializer(data=request.data)
         if not request_serializer.is_valid():
             return Response(
-                {"detail": "Invalid input data", "errors": request_serializer.errors},
-                status=status.HTTP_400_BAD_REQUEST
+                {
+                    'detail': 'Invalid soil measurements.',
+                    'errors': request_serializer.errors,
+                },
+                status=status.HTTP_400_BAD_REQUEST,
             )
-        
-        # Extract validated data
-        validated_data = request_serializer.validated_data
-        
+
+        measurements = request_serializer.validated_data
         try:
-            # Initialize soil analyzer
-            soil_analyzer = SoilAnalyzer()
-            
-            # Predict soil type from image
-            soil_type = soil_analyzer.analyze_soil_image(validated_data['image'])
-            
-            # Get recommended crop based on soil type and parameters
-            recommended_crop = soil_analyzer.recommend_crop(
-                soil_type=soil_type,
-                nitrogen=validated_data['nitrogen'],
-                phosphorus=validated_data['phosphorus'],
-                potassium=validated_data['potassium'],
-                ph=validated_data['ph'],
-                rainfall=validated_data['rainfall'],
-                humidity=validated_data['humidity'],
-                temperature=validated_data['temperature']
+            recommended_crop, model_name = recommend_crop(measurements)
+            CropRecommendation.objects.create(
+                **measurements,
+                recommended_crop=recommended_crop,
+                model_name=model_name,
             )
-            
-            # Analyze parameters
-            parameter_analysis = soil_analyzer.analyze_parameters(
-                nitrogen=validated_data['nitrogen'],
-                phosphorus=validated_data['phosphorus'],
-                potassium=validated_data['potassium'],
-                ph=validated_data['ph'],
-                rainfall=validated_data['rainfall'],
-                humidity=validated_data['humidity'],
-                temperature=validated_data['temperature']
-            )
-            
-            # Save the analysis to the database
-            analysis_data = {
-                'soil_type': soil_type,
-                'recommended_crop': recommended_crop,
-                'soil_image': validated_data['image'],
-                'nitrogen': validated_data['nitrogen'],
-                'phosphorus': validated_data['phosphorus'],
-                'potassium': validated_data['potassium'],
-                'ph': validated_data['ph'],
-                'rainfall': validated_data['rainfall'],
-                'humidity': validated_data['humidity'],
-                'temperature': validated_data['temperature']
-            }
-            
-            analysis_serializer = SoilAnalysisSerializer(data=analysis_data)
-            if analysis_serializer.is_valid():
-                analysis_serializer.save()
-            
-            # Prepare response
-            response_data = {
-                'soil_type': soil_type,
-                'recommended_crop': recommended_crop,
-                'parameter_analysis': parameter_analysis
-            }
-            
-            response_serializer = SoilPredictionResponseSerializer(data=response_data)
-            if response_serializer.is_valid():
-                return Response(response_serializer.data, status=status.HTTP_200_OK)
-            else:
-                logger.error(f"Response serializer errors: {response_serializer.errors}")
-                return Response(
-                    {"detail": "Error formatting response data"},
-                    status=status.HTTP_500_INTERNAL_SERVER_ERROR
-                )
-                
-        except Exception as e:
-            logger.exception("Error processing soil analysis request")
+        except FileNotFoundError as error:
             return Response(
-                {"detail": f"Error processing request: {str(e)}"},
-                status=status.HTTP_500_INTERNAL_SERVER_ERROR
+                {'detail': str(error)},
+                status=status.HTTP_503_SERVICE_UNAVAILABLE,
             )
+        except Exception:
+            logger.exception('Could not generate crop recommendation')
+            return Response(
+                {'detail': 'Could not generate a crop recommendation.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+
+        response_serializer = CropRecommendationResponseSerializer(
+            data={
+                'recommended_crop': recommended_crop,
+                'model_name': model_name,
+            }
+        )
+        if not response_serializer.is_valid():
+            logger.error('Crop recommendation response was invalid: %s', response_serializer.errors)
+            return Response(
+                {'detail': 'Could not format crop recommendation.'},
+                status=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            )
+        return Response(response_serializer.data, status=status.HTTP_200_OK)
