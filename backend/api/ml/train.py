@@ -219,6 +219,33 @@ def train_and_evaluate(data, output_dir, jobs=2):
         reverse=True,
     )
     elapsed_seconds = round(time.time() - started_at, 2)
+    class_counts = labels.value_counts().sort_index()
+    training_feature_rows = set(map(tuple, x_train.to_numpy().tolist()))
+    test_feature_rows = set(map(tuple, x_test.to_numpy().tolist()))
+    feature_ranges = {
+        feature: {
+            'min': float(data[feature].min()),
+            'max': float(data[feature].max()),
+        }
+        for feature in FEATURE_COLUMNS
+    }
+    classifier = best_search.best_estimator_.named_steps['classifier']
+    feature_importances = None
+    if hasattr(classifier, 'feature_importances_'):
+        feature_importances = [
+            {
+                'feature': feature,
+                'importance': float(importance),
+            }
+            for feature, importance in zip(
+                FEATURE_COLUMNS,
+                classifier.feature_importances_,
+            )
+        ]
+        feature_importances.sort(
+            key=lambda item: item['importance'],
+            reverse=True,
+        )
 
     output_dir.mkdir(parents=True, exist_ok=True)
     artifact = {
@@ -239,8 +266,25 @@ def train_and_evaluate(data, output_dir, jobs=2):
                 'best_parameters': best_search.best_params_,
                 'cv_macro_f1': comparison[0]['cv_macro_f1'],
                 'test_metrics': test_metrics,
+                'dataset': {
+                    'rows': int(len(data)),
+                    'crop_count': int(len(class_counts)),
+                    'samples_per_crop_min': int(class_counts.min()),
+                    'samples_per_crop_max': int(class_counts.max()),
+                    'duplicate_rows': int(data.duplicated().sum()),
+                    'duplicate_measurement_rows': int(features.duplicated().sum()),
+                    'class_counts': {
+                        str(crop): int(count)
+                        for crop, count in class_counts.items()
+                    },
+                },
+                'feature_ranges': feature_ranges,
+                'feature_importances': feature_importances,
                 'training_rows': len(x_train),
                 'test_rows': len(x_test),
+                'train_test_shared_measurements': len(
+                    training_feature_rows.intersection(test_feature_rows)
+                ),
                 'cross_validation_folds': 5,
                 'random_state': RANDOM_STATE,
                 'training_time_seconds': elapsed_seconds,
