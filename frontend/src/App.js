@@ -1,36 +1,25 @@
-import React, { useState } from 'react';
-import SoilForm from './components/SoilForm';
-import Results from './components/Results';
+import React from 'react';
+import { BrowserRouter, Route, Routes } from 'react-router-dom';
+import SiteLayout from './components/SiteLayout';
+import DatasetPage from './pages/DatasetPage';
+import HomePage from './pages/HomePage';
+import MethodPage from './pages/MethodPage';
+import ModelPage from './pages/ModelPage';
+import NotFoundPage from './pages/NotFoundPage';
 
 function App() {
-  const [results, setResults] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
-
   return (
-    <div className="container">
-      <header className="app-header">
-        <h1 className="app-title">Crop Recommendation</h1>
-        <p className="app-subtitle">Enter soil and climate measurements to find a suitable crop</p>
-      </header>
-      <main className="app-main">
-        <div className="soil-form">
-          <SoilForm 
-            setResults={setResults} 
-            setLoading={setLoading} 
-            setError={setError} 
-            loading={loading}
-          />
-        </div>
-        <div className="results-container">
-          <Results 
-            results={results} 
-            loading={loading} 
-            error={error} 
-          />
-        </div>
-      </main>
-    </div>
+    <BrowserRouter future={{ v7_startTransition: true, v7_relativeSplatPath: true }}>
+      <Routes>
+        <Route element={<SiteLayout />}>
+          <Route index element={<HomePage />} />
+          <Route path="dataset" element={<DatasetPage />} />
+          <Route path="model" element={<ModelPage />} />
+          <Route path="method" element={<MethodPage />} />
+          <Route path="*" element={<NotFoundPage />} />
+        </Route>
+      </Routes>
+    </BrowserRouter>
   );
 }
 
