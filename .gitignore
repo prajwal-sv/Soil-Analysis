@@ -25,6 +25,7 @@ MANIFEST
 /.env
 .env.local
 .env.*.local
+.vercel/
 .venv
 env/
 venv/

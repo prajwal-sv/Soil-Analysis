@@ -1,19 +1,63 @@
 {
-  "version": 2,
-  "buildCommand": "npm install --prefix frontend && npm run build --prefix frontend && pip install -r backend/requirements.txt",
-  "outputDirectory": "frontend/build",
-  "env": {
-    "DJANGO_SETTINGS_MODULE": "soil_analysis.settings",
-    "PYTHONUNBUFFERED": "1"
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "services": {
+    "frontend": {
+      "root": "frontend/",
+      "rewrites": [
+        {
+          "source": "/(.*)",
+          "destination": "/index.html"
+        }
+      ]
+    },
+    "backend": {
+      "root": "backend/",
+      "entrypoint": "soil_analysis.wsgi:application",
+      "buildCommand": "python -m api.ml.train --jobs 1",
+      "functions": {
+        "soil_analysis/wsgi.py": {
+          "includeFiles": "api/ml/artifacts/**",
+          "excludeFiles": "{db.sqlite3,api/data/**,api/tests.py}"
+        }
+      }
+    }
   },
-  "routes": [
+  "rewrites": [
     {
-      "src": "^/api/(.*)",
-      "dest": "backend/soil_analysis/wsgi.py"
+      "source": "/api",
+      "destination": {
+        "service": "backend"
+      }
     },
     {
-      "src": "^/(.*)",
-      "dest": "frontend/build/$1"
+      "source": "/api/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/admin",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/admin/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/static/(.*)",
+      "destination": {
+        "service": "backend"
+      }
+    },
+    {
+      "source": "/(.*)",
+      "destination": {
+        "service": "frontend"
+      }
     }
   ]
 }
