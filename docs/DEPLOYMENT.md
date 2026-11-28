@@ -28,7 +28,7 @@ Use separate PostgreSQL databases for Preview and Production deployments where p
 
 Deploy from the repository root. Vercel builds the React app and trains the crop model as part of the backend service build. The first deployment can take a few minutes while the model is tuned.
 
-The rewrite rules send `/api/`, `/admin/`, and Django static assets to the backend; other routes go to the frontend.
+The rewrite rules send `/api/`, `/admin/`, and Django admin assets under `/static/admin/` to the backend. React assets under `/static/` and other routes go to the frontend.
 
 ## 4. Apply database migrations
 

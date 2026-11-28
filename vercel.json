@@ -48,7 +48,7 @@
       }
     },
     {
-      "source": "/static/(.*)",
+      "source": "/static/admin/(.*)",
       "destination": {
         "service": "backend"
       }
