@@ -26,21 +26,11 @@ Use separate PostgreSQL databases for Preview and Production deployments where p
 
 ## 3. Deploy
 
-Deploy from the repository root. Vercel builds the React app and trains the crop model as part of the backend service build. The first deployment can take a few minutes while the model is tuned.
+Deploy from the repository root. Vercel builds the React app and trains the crop model as part of the backend service build. Production builds also apply Django database migrations; preview builds skip migrations. The first deployment can take a few minutes while the model is tuned.
 
 The rewrite rules send `/api/`, `/admin/`, and Django admin assets under `/static/admin/` to the backend. React assets under `/static/` and other routes go to the frontend.
 
-## 4. Apply database migrations
-
-Install the backend dependencies locally, link the repository to the Vercel project with the Vercel CLI, then run the production migration:
-
-```powershell
-python -m pip install -r backend/requirements.txt
-npx vercel@latest link
-npx vercel@latest env run -e production -- python backend/manage.py migrate
-```
-
-Run this again after deploying future database migrations. Do not use the local SQLite database for production.
+Do not run migrations against the production database from a local machine; Vercel's sensitive environment variables are intentionally unavailable to local CLI processes. New migrations are applied by the production build.
 
 ## Local development
 
